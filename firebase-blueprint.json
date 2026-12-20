@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Preferencias y nombre de saludo del usuario autenticado.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID del usuario autenticado."
+        },
+        "nombreUsuario": {
+          "type": "string",
+          "description": "Nombre corto para el saludo en Hoy."
+        },
+        "modoOscuro": {
+          "type": "boolean",
+          "description": "Preferencia de modo oscuro."
+        },
+        "tamanoLetra": {
+          "type": "string",
+          "enum": ["NORMAL", "GRANDE", "MUY_GRANDE"],
+          "description": "Multiplicador de tamaño de letra."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última actualización (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "nombreUsuario", "modoOscuro", "tamanoLetra", "createdAt", "updatedAt"]
+    },
+    "MedicamentoDoc": {
+      "title": "MedicamentoDoc",
+      "description": "Medicamento registrado por el usuario.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID del usuario propietario."
+        },
+        "nombre": {
+          "type": "string",
+          "description": "Nombre del medicamento."
+        },
+        "dosis": {
+          "type": "string",
+          "description": "Dosis indicada (ej. 50 mg · 1 tableta)."
+        },
+        "paraQue": {
+          "type": "string",
+          "description": "Descripción breve opcional del uso."
+        },
+        "horarios": {
+          "type": "array",
+          "description": "Lista acotada de horarios en formato HH:mm (1 a 12)."
+        },
+        "dias": {
+          "type": "array",
+          "description": "Lista acotada de días de la semana DayOfWeek.name (1 a 7)."
+        },
+        "color": {
+          "type": "string",
+          "enum": ["BLANCO", "AMARILLO", "NARANJA", "ROSA", "ROJO", "AZUL", "VERDE", "CAFE"],
+          "description": "Color visual de la pastilla."
+        },
+        "forma": {
+          "type": "string",
+          "enum": ["REDONDA", "OVALADA", "CAPSULA_BICOLOR", "CUADRADA", "GOTA"],
+          "description": "Forma visual de la pastilla."
+        },
+        "nota": {
+          "type": "string",
+          "description": "Nota personal opcional."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última actualización (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "nombre", "dosis", "paraQue", "horarios", "dias", "color", "forma", "nota", "createdAt", "updatedAt"]
+    },
+    "TomaDoc": {
+      "title": "TomaDoc",
+      "description": "Registro diario del estado de una toma programada.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID del usuario propietario."
+        },
+        "medicamentoId": {
+          "type": "string",
+          "description": "Identificador del medicamento asociado."
+        },
+        "fecha": {
+          "type": "string",
+          "description": "Fecha en formato YYYY-MM-DD."
+        },
+        "hora": {
+          "type": "string",
+          "description": "Hora programada en formato HH:mm."
+        },
+        "estado": {
+          "type": "string",
+          "enum": ["PENDIENTE", "TOMADA", "OMITIDA"],
+          "description": "Estado de la toma."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última actualización (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "medicamentoId", "fecha", "hora", "estado", "createdAt", "updatedAt"]
+    },
+    "RegistroPresionDoc": {
+      "title": "RegistroPresionDoc",
+      "description": "Lectura de presión arterial y pulso registrada por el usuario.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID del usuario propietario."
+        },
+        "sistolica": {
+          "type": "integer",
+          "description": "Valor sistólico en mmHg (40 a 300)."
+        },
+        "diastolica": {
+          "type": "integer",
+          "description": "Valor diastólico en mmHg (20 a 220)."
+        },
+        "pulso": {
+          "type": "integer",
+          "description": "Pulso en lpm (25 a 250)."
+        },
+        "fechaHoraIso": {
+          "type": "string",
+          "description": "Fecha y hora local en formato ISO-8601."
+        },
+        "brazo": {
+          "type": "string",
+          "enum": ["IZQUIERDO", "DERECHO"],
+          "description": "Brazo en el que se realizó la medición."
+        },
+        "nota": {
+          "type": "string",
+          "description": "Nota opcional."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última actualización (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "sistolica", "diastolica", "pulso", "fechaHoraIso", "brazo", "nota", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil y preferencias privadas del usuario."
+    },
+    "/users/{userId}/medicamentos/{medicamentoId}": {
+      "schema": { "$ref": "#/entities/MedicamentoDoc" },
+      "description": "Lista privada de medicamentos del usuario."
+    },
+    "/users/{userId}/tomas/{tomaId}": {
+      "schema": { "$ref": "#/entities/TomaDoc" },
+      "description": "Registros diarios privados de tomas de medicamentos."
+    },
+    "/users/{userId}/registros_presion/{registroId}": {
+      "schema": { "$ref": "#/entities/RegistroPresionDoc" },
+      "description": "Historial privado de lecturas de presión arterial."
+    }
+  }
+}

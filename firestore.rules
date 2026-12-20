@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.nombreUsuario is string && data.nombreUsuario.size() >= 1 && data.nombreUsuario.size() <= 50 &&
+        data.modoOscuro is bool &&
+        data.tamanoLetra in ['NORMAL', 'GRANDE', 'MUY_GRANDE'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMedicamento(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 100 &&
+        data.dosis is string && data.dosis.size() >= 1 && data.dosis.size() <= 100 &&
+        data.paraQue is string && data.paraQue.size() <= 120 &&
+        data.horarios is list && data.horarios.size() >= 1 && data.horarios.size() <= 12 &&
+        data.horarios[0] is string && data.horarios[0].size() == 5 &&
+        data.dias is list && data.dias.size() >= 1 && data.dias.size() <= 7 &&
+        data.dias[0] is string && data.dias[0].size() >= 3 && data.dias[0].size() <= 12 &&
+        data.color in ['BLANCO', 'AMARILLO', 'NARANJA', 'ROSA', 'ROJO', 'AZUL', 'VERDE', 'CAFE'] &&
+        data.forma in ['REDONDA', 'OVALADA', 'CAPSULA_BICOLOR', 'CUADRADA', 'GOTA'] &&
+        data.nota is string && data.nota.size() <= 250 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidToma(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.medicamentoId is string && isValidId(data.medicamentoId) &&
+        data.fecha is string && data.fecha.size() == 10 && data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.hora is string && data.hora.size() == 5 && data.hora.matches('^[0-9]{2}:[0-9]{2}$') &&
+        data.estado in ['PENDIENTE', 'TOMADA', 'OMITIDA'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRegistroPresion(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.sistolica is int && data.sistolica >= 40 && data.sistolica <= 300 &&
+        data.diastolica is int && data.diastolica >= 20 && data.diastolica <= 220 &&
+        data.pulso is int && data.pulso >= 25 && data.pulso <= 250 &&
+        data.fechaHoraIso is string && data.fechaHoraIso.size() >= 10 && data.fechaHoraIso.size() <= 40 &&
+        data.brazo in ['IZQUIERDO', 'DERECHO'] &&
+        data.nota is string && data.nota.size() <= 250 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'nombreUsuario', 'modoOscuro', 'tamanoLetra', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'nombreUsuario', 'modoOscuro', 'tamanoLetra', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['nombreUsuario', 'modoOscuro', 'tamanoLetra', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: medicamentos
+      match /medicamentos/{medicamentoId} {
+        allow get: if isOwner(userId) && isValidId(medicamentoId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(medicamentoId) &&
+          incoming().keys().hasAll(['userId', 'nombre', 'dosis', 'paraQue', 'horarios', 'dias', 'color', 'forma', 'nota', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'nombre', 'dosis', 'paraQue', 'horarios', 'dias', 'color', 'forma', 'nota', 'createdAt', 'updatedAt']) &&
+          isValidMedicamento(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(medicamentoId) &&
+          isValidMedicamento(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'dosis', 'paraQue', 'horarios', 'dias', 'color', 'forma', 'nota', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(medicamentoId);
+      }
+
+      // Subcollection: tomas diarias
+      match /tomas/{tomaId} {
+        allow get: if isOwner(userId) && isValidId(tomaId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(tomaId) &&
+          incoming().keys().hasAll(['userId', 'medicamentoId', 'fecha', 'hora', 'estado', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'medicamentoId', 'fecha', 'hora', 'estado', 'createdAt', 'updatedAt']) &&
+          isValidToma(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(tomaId) &&
+          isValidToma(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().medicamentoId == existing().medicamentoId &&
+          incoming().fecha == existing().fecha &&
+          incoming().hora == existing().hora &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(tomaId);
+      }
+
+      // Subcollection: registros de presión
+      match /registros_presion/{registroId} {
+        allow get: if isOwner(userId) && isValidId(registroId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(registroId) &&
+          incoming().keys().hasAll(['userId', 'sistolica', 'diastolica', 'pulso', 'fechaHoraIso', 'brazo', 'nota', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'sistolica', 'diastolica', 'pulso', 'fechaHoraIso', 'brazo', 'nota', 'createdAt', 'updatedAt']) &&
+          isValidRegistroPresion(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(registroId) &&
+          isValidRegistroPresion(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['sistolica', 'diastolica', 'pulso', 'fechaHoraIso', 'brazo', 'nota', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(registroId);
+      }
+    }
+  }
+}

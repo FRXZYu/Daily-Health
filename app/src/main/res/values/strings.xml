@@ -1,0 +1,41 @@
+<resources>
+    <string name="app_name">Mi Salud Diaria</string>
+
+    <!-- Navegación -->
+    <string name="nav_hoy">Hoy</string>
+    <string name="nav_medicinas">Medicinas</string>
+    <string name="nav_presion">Presión</string>
+    <string name="nav_mas">Más</string>
+
+    <!-- Estados -->
+    <string name="estado_tomada">Tomada</string>
+    <string name="estado_pendiente">Pendiente</string>
+    <string name="estado_omitida">Omitida</string>
+
+    <!-- Avisos fijos -->
+    <string name="aviso_horarios">Verifica estos horarios con tu médico o farmacia</string>
+    <string name="aviso_presion">Pregunta a tu médico cuáles son tus metas personales</string>
+
+    <!-- Hoy -->
+    <string name="hoy_proxima_toma">Próxima toma</string>
+    <string name="hoy_marcar_tomada">Marcar tomada</string>
+    <string name="hoy_empty_title">Aún no tienes medicinas</string>
+    <string name="hoy_empty_body">Agrega tus pastillas para ver aquí tus horarios de hoy de forma clara y tranquila.</string>
+    <string name="hoy_agregar_primera">Agregar mi primera medicina</string>
+
+    <!-- Medicinas -->
+    <string name="medicinas_titulo">Mis medicinas</string>
+    <string name="medicinas_agregar">Agregar medicina</string>
+
+    <!-- Presión -->
+    <string name="presion_titulo">Mi presión</string>
+    <string name="presion_guardar">Guardar lectura</string>
+
+    <!-- Alarma -->
+    <string name="alarma_ya_tome_todas">Ya las tomé todas</string>
+    <string name="alarma_recuerdame">Recuérdame en 10 min</string>
+
+    <!-- Más -->
+    <string name="mas_titulo">Más y ajustes</string>
+    <string name="mas_probar_alarma">Probar alarma ahora</string>
+</resources>
