@@ -1,0 +1,131 @@
+name: Build & Release Official Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-official-release-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify release signing secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          MISSING=""
+          [ -z "$RELEASE_KEYSTORE_BASE64" ] && MISSING="$MISSING RELEASE_KEYSTORE_BASE64"
+          [ -z "$STORE_PASSWORD" ] && MISSING="$MISSING STORE_PASSWORD"
+          [ -z "$KEY_PASSWORD" ] && MISSING="$MISSING KEY_PASSWORD"
+
+          if [ -n "$MISSING" ]; then
+            echo "::error::Faltan estos secrets en GitHub (Settings → Secrets and variables → Actions):$MISSING"
+            echo "Ejecuta 'bash scripts/generar-keystore-release.sh' en tu computadora para crear tu llave oficial (alias 'upload') y cargar los 3 secrets."
+            exit 1
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute next major version
+        id: version
+        run: |
+          LAST_TAG=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          if [ -z "$LAST_TAG" ]; then
+            NEXT_MAJOR=2
+          else
+            CURRENT_MAJOR=$(echo "$LAST_TAG" | sed -E 's/^v([0-9]+)\..*/\1/')
+            NEXT_MAJOR=$((CURRENT_MAJOR + 1))
+          fi
+          VERSION_NAME="${NEXT_MAJOR}.0.0"
+          VERSION_CODE=$((1 + ${{ github.run_number }}))
+
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=v${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Compilando Mi Salud Diaria OFICIAL v${VERSION_NAME} (versionCode=${VERSION_CODE})"
+
+      - name: Restore google-services.json from secret if provided
+        if: ${{ env.GOOGLE_SERVICES_JSON != '' }}
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
+      - name: Decode release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        run: |
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+          keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$STORE_PASSWORD" | grep -E "SHA1:|SHA256:" > /tmp/release_fps.txt || true
+          {
+            echo "### Huellas de la firma oficial (registrar en Firebase Console)"
+            echo '```'
+            cat /tmp/release_fps.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build official signed release APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -PappVersionCode=${{ steps.version.outputs.version_code }} \
+            -PappVersionName=${{ steps.version.outputs.version_name }} \
+            -PgithubRepo=${{ github.repository }} \
+            --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "MiSaludDiaria-v${{ steps.version.outputs.version_name }}.apk"
+
+      - name: Remove temporary keystore from runner
+        if: always()
+        run: |
+          rm -f my-upload-key.jks /tmp/release_fps.txt
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiSaludDiaria-v${{ steps.version.outputs.version_name }}
+          path: MiSaludDiaria-v${{ steps.version.outputs.version_name }}.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: Mi Salud Diaria ${{ steps.version.outputs.tag_name }} (Oficial)
+          generate_release_notes: true
+          make_latest: "true"
+          body: |
+            Compilación oficial firmada de **Mi Salud Diaria**.
+            - **Versión:** `${{ steps.version.outputs.version_name }}` (`versionCode ${{ steps.version.outputs.version_code }}`)
+            - **Tipo:** `release` (firmada con tu upload keystore oficial)
+            - **Archivo instalable:** `MiSaludDiaria-v${{ steps.version.outputs.version_name }}.apk`
+            - **Commit:** `${{ github.sha }}`
+          files: MiSaludDiaria-v${{ steps.version.outputs.version_name }}.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

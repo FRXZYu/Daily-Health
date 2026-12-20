@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.TamanoLetra
+import com.example.ui.components.ActualizacionesCard
 import com.example.ui.theme.SaludThemeTokens
 
 @Composable
@@ -294,6 +295,10 @@ fun MasScreen(
                         testTag = "acceso_progreso"
                     )
                 }
+            }
+
+            item(key = "actualizaciones") {
+                ActualizacionesCard()
             }
 
             item(key = "cuenta_nube") {
